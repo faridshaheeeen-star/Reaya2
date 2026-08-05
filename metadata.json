@@ -1,0 +1,6 @@
+{
+  "name": "Reaya",
+  "description": "Home nursing and healthcare service application in Egypt",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

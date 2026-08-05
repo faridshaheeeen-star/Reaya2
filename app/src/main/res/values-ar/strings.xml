@@ -1,0 +1,65 @@
+<resources>
+    <string name="app_name">رعاية</string>
+    <string name="app_tagline">التمريض المنزلي والرعاية الصحية في مصر</string>
+    <string name="app_tagline_sub">ربط الممرضين والممرضات المعتمدين بالعائلات في جميع أنحاء مصر لرعاية منزلية آمنة.</string>
+    
+    <!-- Language -->
+    <string name="language_toggle">English</string>
+    <string name="select_language">اللغة / Language</string>
+    
+    <!-- Actions -->
+    <string name="get_started">ابدأ الآن</string>
+    <string name="login">تسجيل الدخول</string>
+    <string name="register">إنشاء حساب جديد</string>
+    <string name="continue_action">متابعة</string>
+    <string name="verify">تأكيد الرمز</string>
+    <string name="resend_code">إعادة إرسال الرمز</string>
+    <string name="forgot_password">نسيت كلمة المرور؟</string>
+    <string name="reset_password">إعادة ضبط كلمة المرور</string>
+    <string name="logout">تسجيل الخروج</string>
+    <string name="back">رجوع</string>
+    
+    <!-- Roles -->
+    <string name="choose_role_title">اختر نوع حسابك في رعاية</string>
+    <string name="choose_role_subtitle">حدد طريقة استخدامك للتطبيق لتقديم تجربة مخصصة لك.</string>
+    <string name="role_patient_title">مريض / فرد من الأسرة</string>
+    <string name="role_patient_desc">طلب ممرضين معتمدين للرعاية المنزلية، غيار الجروح، المحاليل، ورعاية كبار السن.</string>
+    <string name="role_nurse_title">ممرض / ممرضة ترخيص معتمد</string>
+    <string name="role_nurse_desc">تقديم خدمات التمريض المنزلي الاحترافية مع التحقق من كارنيه نقابة التمريض.</string>
+    
+    <!-- Auth Inputs -->
+    <string name="phone_number">رقم الهاتف المحمول</string>
+    <string name="phone_placeholder">10X XXX XXXX</string>
+    <string name="egypt_country_code">+20</string>
+    <string name="password">كلمة المرور</string>
+    <string name="password_placeholder">6 أحرف على الأقل</string>
+    <string name="full_name">الاسم بالكامل</string>
+    <string name="full_name_placeholder">مثال: أحمد محمود</string>
+    <string name="governorate">المحافظة</string>
+    <string name="select_governorate">اختر المحافظة في مصر</string>
+    <string name="syndicate_id">رقم ترخيص / كارنيه نقابة التمريض</string>
+    <string name="syndicate_id_placeholder">مثال: EG-NUR-987654</string>
+    <string name="agree_terms">أوافق على الشروط والأحكام وسياسة الخصوصية</string>
+    
+    <!-- OTP -->
+    <string name="otp_title">تأكيد رقم الهاتف المصري</string>
+    <string name="otp_subtitle">أدخل الرمز المكون من 4 أرقام المرسل عبر رسالة نصية إلى %1$s</string>
+    <string name="didnt_receive_code">لم تصلك الرسالة؟</string>
+    <string name="resend_in">إعادة الإرسال خلال %1$d ثانية</string>
+    
+    <!-- Errors & Validation -->
+    <string name="error_invalid_phone">يرجى إدخال رقم هاتف محمول مصري صحيح (مثال: 01012345678)</string>
+    <string name="error_invalid_password">يجب أن تكون كلمة المرور 6 أحرف على الأقل</string>
+    <string name="error_empty_name">يرجى إدخال الاسم بالكامل</string>
+    <string name="error_empty_governorate">يرجى اختيار المحافظة</string>
+    <string name="error_empty_syndicate">يرجى إدخال رقم ترخيص نقابة التمريض</string>
+    <string name="error_accept_terms">يجب الموافقة على الشروط والأحكام</string>
+    <string name="error_invalid_otp">رمز التأكيد غير صحيح. استخدم الرمز التجريبي 1234</string>
+    
+    <!-- Home Preview -->
+    <string name="welcome_back">مرحباً بك،</string>
+    <string name="services_title">خدمات التمريض المنزلي</string>
+    <string name="featured_nurses">ممرضون وممرضات معتمدون من النقابة</string>
+    <string name="verified_badge">معتمد من النقابة</string>
+    <string name="quick_request">طلب ممرض منزلي الآن</string>
+</resources>
