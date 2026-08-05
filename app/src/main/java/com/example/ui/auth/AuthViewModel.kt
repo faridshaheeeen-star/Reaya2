@@ -1,5 +1,6 @@
 package com.example.ui.auth
 
+import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.model.AuthState
@@ -7,14 +8,20 @@ import com.example.data.model.User
 import com.example.data.model.UserRole
 import com.example.data.repository.AuthRepository
 import com.example.ui.theme.AppLanguage
+import com.google.firebase.FirebaseException
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.PhoneAuthCredential
+import com.google.firebase.auth.PhoneAuthOptions
+import com.google.firebase.auth.PhoneAuthProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.TimeUnit
 
 data class LoginUiState(
-    val phone: String = "",
+    val phone: String = "+20",
     val pass: String = "",
     val phoneError: String? = null,
     val passError: String? = null,
@@ -23,7 +30,7 @@ data class LoginUiState(
 
 data class RegisterUiState(
     val fullName: String = "",
-    val phone: String = "",
+    val phone: String = "+20",
     val governorate: String = "القاهرة - Cairo",
     val syndicateId: String = "",
     val pass: String = "",
@@ -45,10 +52,13 @@ data class OtpUiState(
 )
 
 class AuthViewModel(
+    private val firebaseAuth: FirebaseAuth = try { FirebaseAuth.getInstance() } catch (e: Exception) { FirebaseAuth.getInstance() },
     private val repository: AuthRepository = AuthRepository.instance
 ) : ViewModel() {
 
-    val authState: StateFlow<AuthState> = repository.authState
+    private val _authState = MutableStateFlow<AuthState>(AuthState.Idle)
+    val authState: StateFlow<AuthState> = _authState.asStateFlow()
+
     val selectedRole: StateFlow<UserRole> = repository.selectedRole
     val appLanguage: StateFlow<AppLanguage> = repository.appLanguage
 
@@ -60,6 +70,19 @@ class AuthViewModel(
 
     private val _otpState = MutableStateFlow(OtpUiState())
     val otpState: StateFlow<OtpUiState> = _otpState.asStateFlow()
+
+    private var verificationId: String? = null
+    private var resendToken: PhoneAuthProvider.ForceResendingToken? = null
+
+    init {
+        viewModelScope.launch {
+            repository.authState.collect { repoAuthState ->
+                if (repoAuthState is AuthState.Authenticated) {
+                    _authState.value = AuthState.Verified
+                }
+            }
+        }
+    }
 
     fun selectRole(role: UserRole) {
         repository.selectRole(role)
@@ -105,137 +128,169 @@ class AuthViewModel(
         _otpState.value = _otpState.value.copy(code = value, error = null)
     }
 
-    fun validateAndLogin(onSuccess: () -> Unit) {
-        val state = _loginState.value
-        val cleanPhone = state.phone.replace(" ", "")
-        
-        var isValid = true
-        var phoneErr: String? = null
-        var passErr: String? = null
-
-        if (cleanPhone.length < 10) {
-            phoneErr = if (appLanguage.value == AppLanguage.AR) "يرجى إدخال رقم هاتف مصري صحيح" else "Please enter a valid Egyptian mobile number"
-            isValid = false
-        }
-        if (state.pass.length < 6) {
-            passErr = if (appLanguage.value == AppLanguage.AR) "كلمة المرور 6 أحرف على الأقل" else "Password must be at least 6 characters"
-            isValid = false
-        }
-
-        if (!isValid) {
-            _loginState.value = state.copy(phoneError = phoneErr, passError = passErr)
+    /**
+     * إرسال رمز التحقق OTP باستخدام Firebase Phone Auth الحقيقي
+     */
+    fun sendOtp(phoneNumber: String, activity: Activity) {
+        val rawPhone = phoneNumber.trim()
+        if (rawPhone.isEmpty() || rawPhone == "+20") {
+            _authState.value = AuthState.Error("برجاء إدخال رقم الهاتف - Please enter a valid phone number")
+            _loginState.value = _loginState.value.copy(phoneError = "رقم الهاتف مطلوب")
             return
         }
 
-        _loginState.value = state.copy(isLoading = true)
-        viewModelScope.launch {
-            delay(600) // Realistic auth delay simulation
-            _loginState.value = state.copy(isLoading = false)
-            repository.login(state.phone, state.pass)
-            onSuccess()
-        }
-    }
-
-    fun validateAndRegister(onNavigateToOtp: (String) -> Unit) {
-        val state = _registerState.value
-        val role = selectedRole.value
-        var isValid = true
-
-        var nameErr: String? = null
-        var phoneErr: String? = null
-        var syndicateErr: String? = null
-        var passErr: String? = null
-        var termsErr: String? = null
-
-        if (state.fullName.isBlank()) {
-            nameErr = if (appLanguage.value == AppLanguage.AR) "يرجى إدخال الاسم بالكامل" else "Please enter your full name"
-            isValid = false
+        val formattedPhone = when {
+            rawPhone.startsWith("+") -> rawPhone
+            rawPhone.startsWith("0") -> "+20" + rawPhone.substring(1)
+            rawPhone.startsWith("20") -> "+$rawPhone"
+            else -> "+20$rawPhone"
         }
 
-        val cleanPhone = state.phone.replace(" ", "")
-        if (cleanPhone.length < 10) {
-            phoneErr = if (appLanguage.value == AppLanguage.AR) "يرجى إدخال رقم هاتف مصري صحيح" else "Please enter a valid Egyptian phone number"
-            isValid = false
-        }
-
-        if (role == UserRole.NURSE_PROVIDER && state.syndicateId.isBlank()) {
-            syndicateErr = if (appLanguage.value == AppLanguage.AR) "يرجى إدخال رقم ترخيص النقابة" else "Please enter Nursing Syndicate license number"
-            isValid = false
-        }
-
-        if (state.pass.length < 6) {
-            passErr = if (appLanguage.value == AppLanguage.AR) "كلمة المرور 6 أحرف على الأقل" else "Password must be at least 6 characters"
-            isValid = false
-        }
-
-        if (!state.agreedToTerms) {
-            termsErr = if (appLanguage.value == AppLanguage.AR) "يجب الموافقة على الشروط" else "Must agree to terms"
-            isValid = false
-        }
-
-        if (!isValid) {
-            _registerState.value = state.copy(
-                nameError = nameErr,
-                phoneError = phoneErr,
-                syndicateError = syndicateErr,
-                passError = passErr,
-                termsError = termsErr
-            )
+        if (formattedPhone.length < 11) {
+            _authState.value = AuthState.Error("رقم الهاتف غير مكتمل - Invalid phone number length")
+            _loginState.value = _loginState.value.copy(phoneError = "رقم هاتف غير صحيح")
             return
         }
 
-        _registerState.value = state.copy(isLoading = true)
-        viewModelScope.launch {
-            delay(600)
-            _registerState.value = state.copy(isLoading = false)
-            val newUser = User(
-                fullName = state.fullName,
-                phoneNumber = "+20${cleanPhone}",
-                role = role,
-                governorate = state.governorate,
-                syndicateId = if (role == UserRole.NURSE_PROVIDER) state.syndicateId else null
-            )
-            val phone = repository.startRegistration(newUser)
-            _otpState.value = OtpUiState(phone = phone, resendTimer = 30)
-            startOtpTimer()
-            onNavigateToOtp(phone)
-        }
-    }
+        _authState.value = AuthState.Loading
+        _loginState.value = _loginState.value.copy(isLoading = true, phoneError = null)
+        _otpState.value = _otpState.value.copy(phone = formattedPhone, isLoading = true, error = null)
 
-    fun verifyOtp(onSuccess: () -> Unit) {
-        val state = _otpState.value
-        _otpState.value = state.copy(isLoading = true)
-        viewModelScope.launch {
-            delay(500)
-            val verified = repository.verifyOtp(state.code)
-            if (verified) {
-                _otpState.value = state.copy(isLoading = false)
-                onSuccess()
-            } else {
-                val err = if (appLanguage.value == AppLanguage.AR) "رمز غير صحيح. جرب 1234" else "Invalid OTP code. Try 1234"
-                _otpState.value = state.copy(isLoading = false, error = err)
+        val callbacks = object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+            override fun onVerificationCompleted(credential: PhoneAuthCredential) {
+                signInWithPhoneAuthCredential(credential)
+            }
+
+            override fun onVerificationFailed(e: FirebaseException) {
+                val errorMsg = e.localizedMessage ?: "فشل إرسال كود التحقق - OTP Verification Failed"
+                _authState.value = AuthState.Error(errorMsg)
+                _loginState.value = _loginState.value.copy(isLoading = false, phoneError = errorMsg)
+                _otpState.value = _otpState.value.copy(isLoading = false, error = errorMsg)
+            }
+
+            override fun onCodeSent(
+                verId: String,
+                token: PhoneAuthProvider.ForceResendingToken
+            ) {
+                verificationId = verId
+                resendToken = token
+                _authState.value = AuthState.CodeSent(verId)
+                _loginState.value = _loginState.value.copy(isLoading = false)
+                _otpState.value = _otpState.value.copy(
+                    phone = formattedPhone,
+                    isLoading = false,
+                    resendTimer = 60
+                )
+                startOtpTimer()
             }
         }
+
+        try {
+            val options = PhoneAuthOptions.newBuilder(firebaseAuth)
+                .setPhoneNumber(formattedPhone)
+                .setTimeout(60L, TimeUnit.SECONDS)
+                .setActivity(activity)
+                .setCallbacks(callbacks)
+                .build()
+
+            PhoneAuthProvider.verifyPhoneNumber(options)
+        } catch (e: Exception) {
+            val errorMsg = e.localizedMessage ?: "حدث خطأ غير متوقع - Unexpected error occurred"
+            _authState.value = AuthState.Error(errorMsg)
+            _loginState.value = _loginState.value.copy(isLoading = false)
+            _otpState.value = _otpState.value.copy(isLoading = false, error = errorMsg)
+        }
     }
 
-    private fun startOtpTimer() {
+    /**
+     * التحقق من كود الـ OTP المكون من 6 أرقام باستخدام Firebase Phone Auth
+     */
+    fun verifyOtp(code: String) {
+        val cleanCode = code.trim()
+        if (cleanCode.length != 6) {
+            val errorMsg = "رمز التحقق يجب أن يتكون من 6 أرقام - OTP must be 6 digits"
+            _authState.value = AuthState.Error(errorMsg)
+            _otpState.value = _otpState.value.copy(error = errorMsg)
+            return
+        }
+
+        val verId = verificationId
+        if (verId == null) {
+            val errorMsg = "لم يتم العثور على رمز التحقق، برجاء إعادة الإرسال - Verification ID missing, resend code"
+            _authState.value = AuthState.Error(errorMsg)
+            _otpState.value = _otpState.value.copy(error = errorMsg)
+            return
+        }
+
+        _authState.value = AuthState.Loading
+        _otpState.value = _otpState.value.copy(isLoading = true, error = null)
+
+        try {
+            val credential = PhoneAuthProvider.getCredential(verId, cleanCode)
+            signInWithPhoneAuthCredential(credential)
+        } catch (e: Exception) {
+            val errorMsg = e.localizedMessage ?: "رمز التحقق غير صحيح - Invalid OTP"
+            _authState.value = AuthState.Error(errorMsg)
+            _otpState.value = _otpState.value.copy(isLoading = false, error = errorMsg)
+        }
+    }
+
+    private fun signInWithPhoneAuthCredential(credential: PhoneAuthCredential) {
+        firebaseAuth.signInWithCredential(credential)
+            .addOnCompleteListener { task ->
+                if (task.isSuccessful) {
+                    val firebaseUser = task.result?.user
+                    val user = User(
+                        id = firebaseUser?.uid ?: "",
+                        phoneNumber = firebaseUser?.phoneNumber ?: _otpState.value.phone,
+                        fullName = firebaseUser?.displayName ?: _registerState.value.fullName.ifEmpty { "مستخدم رعاية - Reaya User" },
+                        role = selectedRole.value,
+                        governorate = _registerState.value.governorate
+                    )
+                    _authState.value = AuthState.Verified
+                    repository.setAuthenticatedUser(user)
+                    _otpState.value = _otpState.value.copy(isLoading = false)
+                    _loginState.value = _loginState.value.copy(isLoading = false)
+                } else {
+                    val message = task.exception?.localizedMessage ?: "رمز التحقق غير صحيح - Invalid OTP code"
+                    _authState.value = AuthState.Error(message)
+                    _otpState.value = _otpState.value.copy(isLoading = false, error = message)
+                    _loginState.value = _loginState.value.copy(isLoading = false)
+                }
+            }
+    }
+
+    fun startOtpTimer() {
         viewModelScope.launch {
-            for (i in 30 downTo 0) {
-                _otpState.value = _otpState.value.copy(resendTimer = i)
+            while (_otpState.value.resendTimer > 0) {
                 delay(1000)
+                _otpState.value = _otpState.value.copy(resendTimer = _otpState.value.resendTimer - 1)
             }
         }
     }
 
-    fun resendOtp() {
-        _otpState.value = _otpState.value.copy(resendTimer = 30, error = null)
-        startOtpTimer()
+    fun resendOtp(activity: Activity? = null) {
+        val phone = _otpState.value.phone
+        if (phone.isNotEmpty() && activity != null) {
+            sendOtp(phone, activity)
+        } else {
+            _otpState.value = _otpState.value.copy(resendTimer = 60, error = null)
+            startOtpTimer()
+        }
+    }
+
+    fun resetAuthState() {
+        _authState.value = AuthState.Idle
     }
 
     fun logout() {
+        try {
+            firebaseAuth.signOut()
+        } catch (_: Exception) {}
         repository.logout()
         _loginState.value = LoginUiState()
         _registerState.value = RegisterUiState()
         _otpState.value = OtpUiState()
+        _authState.value = AuthState.Idle
     }
 }

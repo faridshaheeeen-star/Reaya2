@@ -2,7 +2,8 @@ package com.example.data.model
 
 enum class UserRole {
     PATIENT_FAMILY,
-    NURSE_PROVIDER
+    NURSE_PROVIDER,
+    ADMIN
 }
 
 data class User(
@@ -11,16 +12,20 @@ data class User(
     val phoneNumber: String = "",
     val email: String = "",
     val role: UserRole = UserRole.PATIENT_FAMILY,
-    val governorate: String = "القاهرة (Cairo)",
+    val governorate: String = "القاهرة - Cairo",
     val syndicateId: String? = null,
-    val isVerified: Boolean = true
+    val isVerified: Boolean = true,
+    val isOnline: Boolean = true
 )
 
 sealed class AuthState {
-    object Unauthenticated : AuthState()
+    object Idle : AuthState()
     object Loading : AuthState()
-    data class Authenticated(val user: User) : AuthState()
+    data class CodeSent(val verificationId: String) : AuthState()
+    object Verified : AuthState()
     data class Error(val message: String) : AuthState()
+    data class Authenticated(val user: User) : AuthState()
+    object Unauthenticated : AuthState()
 }
 
 object EgyptianData {

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PersonalInjury
 import androidx.compose.material.icons.filled.Vaccines
 import androidx.compose.material.icons.filled.Verified
@@ -64,6 +65,7 @@ fun HomePreviewScreen(
     currentLanguage: AppLanguage,
     onToggleLanguage: () -> Unit,
     onLogoutClick: () -> Unit,
+    onOpenDrawer: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -98,6 +100,18 @@ fun HomePreviewScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(
+                        onClick = onOpenDrawer,
+                        modifier = Modifier.testTag("home_open_drawer_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Menu,
+                            contentDescription = "Open Navigation Drawer",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 },
                 actions = {

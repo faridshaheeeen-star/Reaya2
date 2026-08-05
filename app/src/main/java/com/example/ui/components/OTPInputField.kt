@@ -24,17 +24,25 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun OTPInputField(
-    otpValue: String,
-    onOtpChange: (String) -> Unit,
+    otpValue: String = "",
+    onOtpChange: (String) -> Unit = {},
+    code: String = otpValue,
+    onCodeChange: (String) -> Unit = onOtpChange,
     modifier: Modifier = Modifier,
-    length: Int = 4,
+    length: Int = 6,
     testTag: String = "otp_input_field"
 ) {
+    val currentCode = code.ifEmpty { otpValue }
+    val changeHandler = { valStr: String ->
+        onOtpChange(valStr)
+        onCodeChange(valStr)
+    }
+
     BasicTextField(
-        value = otpValue,
+        value = currentCode,
         onValueChange = {
             if (it.length <= length && it.all { char -> char.isDigit() }) {
-                onOtpChange(it)
+                changeHandler(it)
             }
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -48,15 +56,15 @@ fun OTPInputField(
             ) {
                 repeat(length) { index ->
                     val char = when {
-                        index < otpValue.length -> otpValue[index].toString()
+                        index < currentCode.length -> currentCode[index].toString()
                         else -> ""
                     }
-                    val isFocused = otpValue.length == index || (otpValue.length == length && index == length - 1)
+                    val isFocused = currentCode.length == index || (currentCode.length == length && index == length - 1)
 
                     Box(
                         modifier = Modifier
-                            .width(60.dp)
-                            .height(64.dp)
+                            .width(48.dp)
+                            .height(56.dp)
                             .border(
                                 width = if (isFocused) 2.dp else 1.dp,
                                 color = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
@@ -68,7 +76,7 @@ fun OTPInputField(
                             text = char,
                             style = MaterialTheme.typography.headlineMedium.copy(
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 24.sp
+                                fontSize = 22.sp
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.Center

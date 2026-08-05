@@ -137,6 +137,17 @@ class AuthRepository(
         return false
     }
 
+    fun setAuthenticatedUser(user: User) {
+        _authState.value = AuthState.Authenticated(user)
+        scope.launch {
+            try {
+                firestoreManager.saveUserProfile(user)
+            } catch (e: Exception) {
+                Log.w("AuthRepository", "Firestore save warning: ${e.message}")
+            }
+        }
+    }
+
     fun logout() {
         try {
             firebaseAuthManager.signOut()
